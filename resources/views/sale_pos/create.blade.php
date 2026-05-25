@@ -40,6 +40,11 @@
 					</div>
 				</div>
 				<div id="sync-error-log" class="text-danger px-2 text-sm"></div>
+                    <div id="offline-invoice-drafts" class="px-2 pb-1 text-sm">
+                        <button type="button" class="btn btn-xs btn-info" onclick="OfflinePOS.loadDraftInvoices()">
+                            <i class="fa fa-file-o"></i> Load Draft Invoices (<span id="draft-count">0</span>)
+                        </button>
+                    </div>
 			</div>
 		</div>
 	</div>
@@ -135,6 +140,7 @@
 	<script src="https://cdn.jsdelivr.net/npm/dexie@3.2.3/dist/dexie.min.js"></script>
 	<script src="{{ asset('js/offline-db.js?v=' . $asset_v) }}"></script>
 	<script src="{{ asset('js/sync-manager.js?v=' . $asset_v) }}"></script>
+	<script src="{{ asset('js/offline-pos.js?v=' . $asset_v) }}"></script>
 	<script src="{{ asset('js/printer-manager.js?v=' . $asset_v) }}"></script>
 	<script src="{{ asset('js/barcode-manager.js?v=' . $asset_v) }}"></script>
 	<script src="{{ asset('js/pos.js?rev='.date('YmdHi').'&v=' . $asset_v) }}"></script>
@@ -164,64 +170,135 @@
 		// Intercept POS Form Submission when Offline
 		$(document).ready(function() {
 			const form = $('#add_pos_sell_form');
+			
+			// Enhanced offline invoice data extraction
+			function extractInvoiceData(formData) {
+				const invoiceData = {
+					products: [],
+					payment: [],
+					location_id: $('#select_location_id').val(),
+					contact_id: $('#customer_id').val(),
+					status: 'final',
+					transaction_date: new Date().toISOString()
+				};
+				
+				formData.forEach(item => {
+					if (item.name && item.value) {
+						invoiceData[item.name] = item.value;
+					}
+				});
+				
+				// Extract pos table items with complete details
+				let posItems = [];
+				$('table#pos_table tbody tr').each(function() {
+					const row = $(this);
+					const productId = row.find('input.pos_product_id').val() || row.find('input.product_id').val();
+					const variationId = row.find('input.pos_variation_id').val() || row.find('input.row_variation_id').val();
+					const quantity = parseFloat(row.find('input.pos_quantity').val()) || 0;
+					const unitPrice = parseFloat(row.find('input.pos_unit_price').val()) || 0;
+					const name = row.find('span.product_name').text() || row.find('.product_name').text();
+					const taxAmount = parseFloat(row.find('input.pos_line_tax_amount').val()) || 0;
+					const discountAmount = parseFloat(row.find('input.pos_line_discount').val()) || 0;
+					const lineTotal = parseFloat(row.find('input.pos_line_total').val()) || 0;
+					
+					if (productId && variationId) {
+						posItems.push({
+							product_id: productId,
+							variation_id: variationId,
+							quantity: quantity,
+							unit_price: unitPrice,
+							product_name: name,
+							tax_amount: taxAmount,
+							discount_amount: discountAmount,
+							line_total: lineTotal
+						});
+					}
+				});
+				
+				invoiceData.products = posItems;
+				invoiceData.final_total = parseFloat($('input#final_total_input').val()) || 
+										  parseFloat($('input#total_after_tax').val()) || 0;
+				
+				// Extract payment information
+				$('table#payment-table-table tbody tr').each(function() {
+					const row = $(this);
+					const amount = parseFloat(row.find('input[name*="amount"]').val()) || 0;
+					const method = row.find('select[name*="method"]').val() || 'cash';
+					const note = row.find('textarea[name*="note"]').val() || '';
+					
+					if (amount > 0) {
+						invoiceData.payment.push({
+							amount: amount,
+							method: method,
+							note: note,
+							transaction_date: new Date().toISOString()
+						});
+					}
+				});
+				
+				return invoiceData;
+			}
+			
 			form.on('submit', async function(e) {
 				if (!navigator.onLine) {
 					e.preventDefault();
-
+					
 					const formData = form.serializeArray();
-					const invoiceData = {
-						products: [],
-						payment: []
-					};
-
-					formData.forEach(item => {
-						invoiceData[item.name] = item.value;
-					});
-
-					// Extract pos table items
-					let posItems = [];
-					$('table#pos_table tbody tr').each(function() {
-						const row = $(this);
-						const productId = row.find('input.pos_product_id').val();
-						const variationId = row.find('input.pos_variation_id').val();
-						const quantity = row.find('input.pos_quantity').val();
-						const unitPrice = row.find('input.pos_unit_price').val();
-						const name = row.find('span.product_name').text();
-
-						if (productId) {
-							posItems.push({
-								product_id: productId,
-								variation_id: variationId,
-								quantity: quantity,
-								unit_price: unitPrice,
-								product_name: name
+					const invoiceData = extractInvoiceData(formData);
+					
+					// Validate minimum required data
+					if (!invoiceData.products || invoiceData.products.length === 0) {
+						toastr.error('No products in cart!');
+						return false;
+					}
+					
+					if (invoiceData.final_total <= 0) {
+						toastr.error('Invalid total amount!');
+						return false;
+					}
+					
+					try {
+						const offlineId = await window.OfflineDBManager.saveOfflineInvoice(invoiceData);
+						toastr.success('Offline invoice saved! Will sync when online.');
+						
+						// Get business info from cache if available
+						const businessInfo = await OfflineDBManager.getSetting('business');
+						const displayBusiness = businessInfo ? {
+							name: businessInfo.business_name || 'Store',
+							address: businessInfo.address || ''
+						} : {
+							name: 'Offline Store',
+							address: ''
+						};
+						
+						// Print receipt locally
+						const receiptHTML = window.PrinterManager.generateInvoiceHTML(invoiceData, displayBusiness);
+						window.PrinterManager.printReceipt(receiptHTML);
+						
+						// Reset POS form
+						if (window.reset_pos_form) {
+							window.reset_pos_form();
+						} else {
+							form[0].reset();
+							$('table#pos_table tbody').empty();
+							pos_total_row();
+						}
+						
+						window.SyncManager.updateUI();
+						
+						// Trigger background sync when back online
+						if ('serviceWorker' in navigator && 'sync' in window.registration) {
+							navigator.serviceWorker.ready.then(registration => {
+								registration.sync.register('sync-offline-invoices');
 							});
 						}
-					});
-
-					invoiceData.products = posItems;
-					invoiceData.final_total = parseFloat($('input#final_total_input').val() || invoiceData.final_total || 0);
-
-					const offlineId = await window.OfflineDBManager.saveOfflineInvoice(invoiceData);
-					toastr.success('Offline invoice saved successfully! It will automatically sync when online.');
-
-					// Print receipt locally
-					const receiptHTML = window.PrinterManager.generateInvoiceHTML(invoiceData, {
-						name: 'Offline POS Store',
-						address: 'Local Branch'
-					});
-					window.PrinterManager.printReceipt(receiptHTML);
-
-					// Reset POS form
-					if (window.reset_pos_form) {
-						window.reset_pos_form();
-					} else {
-						form[0].reset();
-						$('table#pos_table tbody').empty();
+						
+						return false;
+					} catch (error) {
+						console.error('[Offline Submit Error]:', error);
+						toastr.error('Failed to save offline invoice: ' + error.message);
+						return false;
 					}
-
-					window.SyncManager.updateUI();
-					return false;
 				}
 			});
 		});
