@@ -29,13 +29,8 @@ const OfflineDBManager = {
             (p.name && p.name.toLowerCase().includes(query)) ||
             (p.sku && p.sku.toLowerCase().includes(query)) ||
             (p.sub_sku && p.sub_sku.toLowerCase().includes(query)) ||
-            (p.item_code && p.item_code.toLowerCase().includes(query)) ||
-            (p.barcode_type && p.barcode_type.toLowerCase().includes(query))
-        ).limit(50).toArray();
-    },
-
-    async getProductByVariationId(variationId) {
-        return await offlineDB.products.where('variation_id').equals(parseInt(variationId)).first();
+            (p.item_code && p.item_code.toLowerCase().includes(query))
+        ).toArray();
     },
 
     async cacheCustomers(customers) {
@@ -45,10 +40,6 @@ const OfflineDBManager = {
 
     async getCustomers() {
         return await offlineDB.customers.toArray();
-    },
-
-    async getCustomerById(id) {
-        return await offlineDB.customers.where('id').equals(parseInt(id)).first();
     },
 
     async saveOfflineInvoice(invoiceData) {

@@ -1,11 +1,11 @@
---- public/js/offline-pos.js (原始)
+// --- public/js/offline-pos.js (原始)
 
 
-+++ public/js/offline-pos.js (修改后)
-/**
- * Enhanced Offline POS Module
- * Handles all POS functionality in offline mode
- */
+// +++ public/js/offline-pos.js (修改后)
+// /**
+//  * Enhanced Offline POS Module
+//  * Handles all POS functionality in offline mode
+//  */
 
 const OfflinePOS = {
     isInitialized: false,
