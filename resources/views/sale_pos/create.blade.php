@@ -1,4 +1,3 @@
---- resources/views/sale_pos/create.blade.php (原始)
 @extends('layouts.app')
 
 @section('title', __('sale.pos_sale'))
@@ -222,7 +221,7 @@
                     const offlineId = await window.OfflineDBManager.saveOfflineInvoice(invoiceData);
                     toastr.success(
                         'Offline invoice saved successfully! It will automatically sync when online.'
-                        );
+                    );
 
                     // Print receipt locally
                     const receiptHTML = window.PrinterManager.generateInvoiceHTML(invoiceData, {
@@ -668,7 +667,7 @@
         });
     </script>
 @endsection
-
+{{-- 
 +++ resources/views/sale_pos/create.blade.php (修改后)
 @extends('layouts.app')
 
@@ -1417,4 +1416,4 @@
             }, 2000);
         });
     </script>
-@endsection
+@endsection --}}
