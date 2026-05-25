@@ -1,3 +1,7 @@
+--- public/js/offline-pos.js (原始)
+
+
++++ public/js/offline-pos.js (修改后)
 /**
  * Enhanced Offline POS Module
  * Handles all POS functionality in offline mode
@@ -7,22 +11,22 @@ const OfflinePOS = {
     isInitialized: false,
     cachedProducts: [],
     cachedCustomers: [],
-    
+
     async init() {
         if (this.isInitialized) return;
-        
+
         console.log('[OfflinePOS] Initializing...');
-        
+
         // Load cached data on initialization
         await this.loadCachedData();
-        
+
         // Setup event listeners for offline-specific functionality
         this.setupEventListeners();
-        
+
         this.isInitialized = true;
         console.log('[OfflinePOS] Initialized successfully');
     },
-    
+
     async loadCachedData() {
         try {
             if (window.OfflineDBManager) {
@@ -34,28 +38,28 @@ const OfflinePOS = {
             console.error('[OfflinePOS] Error loading cached data:', error);
         }
     },
-    
+
     setupEventListeners() {
         // Override product search when offline
         if ($('#search_product').length) {
             this.overrideProductSearch();
         }
-        
+
         // Override customer selection when offline
         if ($('#customer_id').length) {
             this.overrideCustomerSelection();
         }
-        
+
         // Listen for online/offline events to refresh cache
         window.addEventListener('online', () => {
             console.log('[OfflinePOS] Back online, refreshing cache...');
             setTimeout(() => this.loadCachedData(), 1000);
         });
     },
-    
+
     overrideProductSearch() {
         const self = this;
-        
+
         $('#search_product').autocomplete('option', 'source', function(request, response) {
             if (!navigator.onLine && window.OfflineDBManager) {
                 // Use offline search
@@ -89,11 +93,11 @@ const OfflinePOS = {
                     search_fields[i] = $(this).val();
                 });
                 search_fields.push("item_code");
-                
+
                 if ($('#price_group').length > 0) {
                     price_group = $('#price_group').val();
                 }
-                
+
                 $.getJSON('/products/list', {
                     price_group: price_group,
                     location_id: $('input#location_id').val(),
@@ -103,7 +107,7 @@ const OfflinePOS = {
                 }, response);
             }
         });
-        
+
         // Override select callback for offline stock validation
         $('#search_product').autocomplete('option', 'select', function(event, ui) {
             if (ui.item) {
@@ -120,21 +124,21 @@ const OfflinePOS = {
                 }
             }
         });
-        
+
         console.log('[OfflinePOS] Product search overridden for offline mode');
     },
-    
+
     overrideCustomerSelection() {
         const self = this;
-        
+
         // Store original ajax settings
         const originalSelect2Settings = $('#customer_id').data('select2-options');
-        
+
         $('#customer_id').on('select2:opening', function(e) {
             if (!navigator.onLine && window.OfflineDBManager) {
                 // Prevent AJAX call and use cached customers
                 e.preventDefault();
-                
+
                 OfflineDBManager.getCustomers().then(customers => {
                     const select2Data = customers.map(c => ({
                         id: c.id,
@@ -156,61 +160,61 @@ const OfflinePOS = {
                         pay_term_number: c.pay_term_number,
                         pay_term_type: c.pay_term_type
                     }));
-                    
+
                     // Populate dropdown with cached data
                     const $this = $(this);
                     $this.empty();
-                    
+
                     select2Data.forEach(customer => {
                         const option = new Option(
-                            customer.text, 
-                            customer.id, 
-                            false, 
+                            customer.text,
+                            customer.id,
+                            false,
                             false
                         );
                         $(option).data('customer-data', customer);
                         $this.append(option);
                     });
-                    
+
                     // Trigger change to update UI
                     $this.trigger('change');
-                    
+
                     // Close and reopen to show results
                     $this.select2('close');
                     $this.select2('open');
                 });
             }
         });
-        
+
         console.log('[OfflinePOS] Customer selection configured for offline mode');
     },
-    
+
     validateStockOffline(product) {
         if (!product) return false;
-        
+
         if (product.enable_stock == 0) {
             return true; // Stock tracking disabled
         }
-        
+
         // Check if overselling is allowed
         const isOversellingAllowed = $('input#is_overselling_allowed').length > 0;
-        
+
         if (product.qty_available > 0) {
             return true;
         }
-        
+
         if (isOversellingAllowed && product.qty_available < 0) {
             return true;
         }
-        
+
         return false;
     },
-    
+
     calculatePriceOffline(product, customerGroup = null) {
         if (!product) return 0;
-        
+
         let price = product.selling_price || 0;
-        
+
         // Apply customer group pricing if available in cache
         if (customerGroup && product.group_prices) {
             const groupPrice = product.group_prices.find(gp => gp.price_group_id == customerGroup);
@@ -218,38 +222,38 @@ const OfflinePOS = {
                 price = groupPrice.price;
             }
         }
-        
+
         return parseFloat(price);
     },
-    
+
     async addToCart(variationId) {
         if (!variationId) {
             toastr.error('Product not found');
             return false;
         }
-        
+
         // Find product in cache
         const product = this.cachedProducts.find(p => p.variation_id == variationId);
-        
+
         if (!product) {
             toastr.error('Product not found in cache');
             return false;
         }
-        
+
         // Validate stock
         if (!this.validateStockOffline(product)) {
             toastr.error('Out of stock! Available: ' + (product.qty_available || 0));
             return false;
         }
-        
+
         // Get customer group for pricing
         const customerGroupId = $('#customer_id').length ? $('#customer_id').val() : null;
         const price = this.calculatePriceOffline(product, customerGroupId);
-        
+
         // Add to cart using existing function with calculated price
         if (typeof pos_product_row === 'function') {
             pos_product_row(variationId);
-            
+
             // Update price if different from default
             if (price > 0 && price !== product.selling_price) {
                 setTimeout(() => {
@@ -261,10 +265,10 @@ const OfflinePOS = {
             }
             return true;
         }
-        
+
         return false;
     },
-    
+
     getCartTotal() {
         let total = 0;
         $('table#pos_table tbody tr').each(function() {
@@ -273,24 +277,24 @@ const OfflinePOS = {
         });
         return total;
     },
-    
+
     async loadDraftInvoices() {
         if (!window.OfflineDBManager) {
             toastr.error('Offline database not initialized');
             return;
         }
-        
+
         try {
             const pendingInvoices = await OfflineDBManager.getPendingInvoices();
-            
+
             if (pendingInvoices.length === 0) {
                 toastr.info('No draft invoices found');
                 return;
             }
-            
+
             // Update draft count in UI
             $('#draft-count').text(pendingInvoices.length);
-            
+
             // Show list of pending invoices
             let invoiceList = '<ul style="max-height: 300px; overflow-y: auto;">';
             pendingInvoices.forEach(inv => {
@@ -303,20 +307,20 @@ const OfflinePOS = {
                 </li>`;
             });
             invoiceList += '</ul>';
-            
-            toastr.info(invoiceList, `Pending Invoices (${pendingInvoices.length})`, { 
-                timeOut: 0, 
+
+            toastr.info(invoiceList, `Pending Invoices (${pendingInvoices.length})`, {
+                timeOut: 0,
                 extendedTimeOut: 0,
                 closeButton: true,
                 allowHtml: true
             });
-            
+
         } catch (error) {
             console.error('[OfflinePOS] Error loading drafts:', error);
             toastr.error('Failed to load draft invoices');
         }
     },
-    
+
     refreshCache() {
         return this.loadCachedData();
     }
