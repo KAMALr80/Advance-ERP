@@ -59,6 +59,12 @@ const SyncManager = {
         if (countElem) {
             countElem.innerText = pending.length;
         }
+        
+        // Also update draft count
+        const draftCountElem = document.getElementById('draft-count');
+        if (draftCountElem) {
+            draftCountElem.innerText = pending.length;
+        }
 
         const lastSyncElem = document.getElementById('last-sync-time');
         const lastSyncTime = localStorage.getItem('last_sync_time');
@@ -72,11 +78,16 @@ const SyncManager = {
 
         try {
             const location_id = $('#location_id').val();
+            
+            // Show loading indicator
+            toastr.info('Refreshing offline cache...', 'Sync');
+            
             // Fetch Products
             const prodRes = await fetch(`/offline-sync/products?location_id=${location_id}`);
             const prodData = await prodRes.json();
             if (prodData.success) {
                 await OfflineDBManager.cacheProducts(prodData.data);
+                console.log('[Sync] Cached', prodData.data.length, 'products');
             }
 
             // Fetch Customers
@@ -84,6 +95,7 @@ const SyncManager = {
             const custData = await custRes.json();
             if (custData.success) {
                 await OfflineDBManager.cacheCustomers(custData.data);
+                console.log('[Sync] Cached', custData.data.length, 'customers');
             }
 
             // Fetch Settings
@@ -91,9 +103,18 @@ const SyncManager = {
             const setData = await setRes.json();
             if (setData.success) {
                 await OfflineDBManager.cacheSettings(setData.data);
+                console.log('[Sync] Cached settings');
             }
+            
+            // Update UI with new counts
+            if (window.OfflinePOS) {
+                await OfflinePOS.loadCachedData();
+            }
+            
+            toastr.success('Offline cache refreshed successfully!', 'Sync Complete');
         } catch (e) {
             console.error('Error fetching cache data:', e);
+            toastr.error('Failed to refresh cache: ' + e.message);
         }
     },
 

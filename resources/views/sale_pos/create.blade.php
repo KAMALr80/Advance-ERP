@@ -41,11 +41,14 @@
                                         </div>
                                 </div>
                                 <div id="sync-error-log" class="text-danger px-2 text-sm"></div>
+<<<<<<< HEAD
                     <div id="offline-invoice-drafts" class="px-2 pb-1 text-sm">
                         <button type="button" class="btn btn-xs btn-info" onclick="OfflinePOS.loadDraftInvoices()">
                             <i class="fa fa-file-o"></i> Load Draft Invoices (<span id="draft-count">0</span>)
                         </button>
                     </div>
+=======
+>>>>>>> a5214414d25fa25747f4ad30814baca88519d5f2
                         </div>
                 </div>
         </div>
@@ -141,7 +144,10 @@
         <script src="https://cdn.jsdelivr.net/npm/dexie@3.2.3/dist/dexie.min.js"></script>
         <script src="{{ asset('js/offline-db.js?v=' . $asset_v) }}"></script>
         <script src="{{ asset('js/sync-manager.js?v=' . $asset_v) }}"></script>
+<<<<<<< HEAD
         <script src="{{ asset('js/offline-pos.js?v=' . $asset_v) }}"></script>
+=======
+>>>>>>> a5214414d25fa25747f4ad30814baca88519d5f2
         <script src="{{ asset('js/printer-manager.js?v=' . $asset_v) }}"></script>
         <script src="{{ asset('js/barcode-manager.js?v=' . $asset_v) }}"></script>
         <script src="{{ asset('js/pos.js?rev='.date('YmdHi').'&v=' . $asset_v) }}"></script>
@@ -171,6 +177,7 @@
                 // Intercept POS Form Submission when Offline
                 $(document).ready(function() {
                         const form = $('#add_pos_sell_form');
+<<<<<<< HEAD
 
                         // Enhanced offline invoice data extraction
                         function extractInvoiceData(formData) {
@@ -240,11 +247,14 @@
                                 return invoiceData;
                         }
 
+=======
+>>>>>>> a5214414d25fa25747f4ad30814baca88519d5f2
                         form.on('submit', async function(e) {
                                 if (!navigator.onLine) {
                                         e.preventDefault();
 
                                         const formData = form.serializeArray();
+<<<<<<< HEAD
                                         const invoiceData = extractInvoiceData(formData);
 
                                         // Validate minimum required data
@@ -300,6 +310,61 @@
                                                 toastr.error('Failed to save offline invoice: ' + error.message);
                                                 return false;
                                         }
+=======
+                                        const invoiceData = {
+                                                products: [],
+                                                payment: []
+                                        };
+
+                                        formData.forEach(item => {
+                                                invoiceData[item.name] = item.value;
+                                        });
+
+                                        // Extract pos table items
+                                        let posItems = [];
+                                        $('table#pos_table tbody tr').each(function() {
+                                                const row = $(this);
+                                                const productId = row.find('input.pos_product_id').val();
+                                                const variationId = row.find('input.pos_variation_id').val();
+                                                const quantity = row.find('input.pos_quantity').val();
+                                                const unitPrice = row.find('input.pos_unit_price').val();
+                                                const name = row.find('span.product_name').text();
+
+                                                if (productId) {
+                                                        posItems.push({
+                                                                product_id: productId,
+                                                                variation_id: variationId,
+                                                                quantity: quantity,
+                                                                unit_price: unitPrice,
+                                                                product_name: name
+                                                        });
+                                                }
+                                        });
+
+                                        invoiceData.products = posItems;
+                                        invoiceData.final_total = parseFloat($('input#final_total_input').val() || invoiceData.final_total || 0);
+
+                                        const offlineId = await window.OfflineDBManager.saveOfflineInvoice(invoiceData);
+                                        toastr.success('Offline invoice saved successfully! It will automatically sync when online.');
+
+                                        // Print receipt locally
+                                        const receiptHTML = window.PrinterManager.generateInvoiceHTML(invoiceData, {
+                                                name: 'Offline POS Store',
+                                                address: 'Local Branch'
+                                        });
+                                        window.PrinterManager.printReceipt(receiptHTML);
+
+                                        // Reset POS form
+                                        if (window.reset_pos_form) {
+                                                window.reset_pos_form();
+                                        } else {
+                                                form[0].reset();
+                                                $('table#pos_table tbody').empty();
+                                        }
+
+                                        window.SyncManager.updateUI();
+                                        return false;
+>>>>>>> a5214414d25fa25747f4ad30814baca88519d5f2
                                 }
                         });
                 });
@@ -937,6 +1002,7 @@
                                 });
 
                                 return invoiceData;
+<<<<<<< HEAD
                         }
 
                         form.on('submit', async function(e) {
@@ -1107,6 +1173,137 @@
                     $('#search_product').focus();
         });
 
+=======
+                        }
+
+                        form.on('submit', async function(e) {
+                                if (!navigator.onLine) {
+                                        e.preventDefault();
+
+                                        const formData = form.serializeArray();
+                                        const invoiceData = extractInvoiceData(formData);
+
+                                        // Validate minimum required data
+                                        if (!invoiceData.products || invoiceData.products.length === 0) {
+                                                toastr.error('No products in cart!');
+                                                return false;
+                                        }
+
+                                        if (invoiceData.final_total <= 0) {
+                                                toastr.error('Invalid total amount!');
+                                                return false;
+                                        }
+
+                                        try {
+                                                const offlineId = await window.OfflineDBManager.saveOfflineInvoice(invoiceData);
+                                                toastr.success('Offline invoice saved! Will sync when online.');
+
+                                                // Get business info from cache if available
+                                                const businessInfo = await OfflineDBManager.getSetting('business');
+                                                const displayBusiness = businessInfo ? {
+                                                        name: businessInfo.business_name || 'Store',
+                                                        address: businessInfo.address || ''
+                                                } : {
+                                                        name: 'Offline Store',
+                                                        address: ''
+                                                };
+
+                                                // Print receipt locally
+                                                const receiptHTML = window.PrinterManager.generateInvoiceHTML(invoiceData, displayBusiness);
+                                                window.PrinterManager.printReceipt(receiptHTML);
+
+                                                // Reset POS form
+                                                if (window.reset_pos_form) {
+                                                        window.reset_pos_form();
+                                                } else {
+                                                        form[0].reset();
+                                                        $('table#pos_table tbody').empty();
+                                                        pos_total_row();
+                                                }
+
+                                                window.SyncManager.updateUI();
+
+                                                // Trigger background sync when back online
+                                                if ('serviceWorker' in navigator && 'sync' in window.registration) {
+                                                        navigator.serviceWorker.ready.then(registration => {
+                                                                registration.sync.register('sync-offline-invoices');
+                                                        });
+                                                }
+
+                                                return false;
+                                        } catch (error) {
+                                                console.error('[Offline Submit Error]:', error);
+                                                toastr.error('Failed to save offline invoice: ' + error.message);
+                                                return false;
+                                        }
+                                }
+                        });
+                });
+
+                function addToDataTableOne(id, variation_id = null, purchase_line_id = null, weighing_scale_barcode = null, quantity = 1)
+                {
+                    var customer_id = $("#customer_id").val();
+
+                                $.ajax({
+                                        method: 'POST',
+                                        url: '/products/check_catgeory',
+                                        data: {
+                                                customer_id: customer_id ,
+                                                id:id,
+                                        },
+                                        dataType: 'json',
+                                        success: function(result) {
+                                                if(result.success == false){
+                                                        toastr.error(result.message);
+                                                }else{
+                                                        pos_product_row(id, purchase_line_id);
+                                                        if(!$('div').hasClass('toast-error'))
+                                                {
+                                                                $('div#'+id).closest("tr").css({'background-color': '#808080' , 'color' : 'white'});
+                                                                $('div#'+id).children('a.product-link').css({'color' : 'white'});
+                                                        }
+                                                }
+                                        },
+        });
+//                      pos_product_row(id, purchase_line_id);
+                        //$("#open-datatable-one").hide();
+                }
+                $(document).on('click', function(e) {
+                        if ($(e.target).closest("#open-datatable-one").length === 0) {
+                                $("#open-datatable_wrapper").hide();
+                                $("#open-datatable-one").hide();
+                        }
+                });
+                $(document).on('keydown', function(e, ui) {
+                   if (e.keyCode === $.ui.keyCode.ESCAPE) {
+                                $("#open-datatable_wrapper").hide();
+                                $("#open-datatable-one").hide();
+                                $('input#search_product_pos_one').val('');
+                   }
+                });
+        $(function(){
+                var focusedRow = null;
+                $('#open-datatable').on('keydown', function(ev){
+                        //console.log(ev.keyCode);
+                        if(focusedRow == null) {
+                                focusedRow = $('tr:nth-child(1)', '#open-datatable').next();
+                                $('tr:nth-child(1)', '#open-datatable').next().find('.product-link').focus().select();
+                        } else if(ev.keyCode === 38) {
+                                //focusedRow.toggleClass('focused');
+                                focusedRow.prev().find('.product-link').focus().select();
+                                focusedRow = focusedRow.prev('tr');
+                        } else if(ev.keyCode === 40) {
+                                focusedRow.next().find('.product-link').focus().select();
+                                //focusedRow.toggleClass('focused');
+                                focusedRow = focusedRow.next();
+                        }
+                        focusedRow.toggleClass('focused');
+                });
+                //$('#open-datatable').focus();
+                    $('#search_product').focus();
+        });
+
+>>>>>>> a5214414d25fa25747f4ad30814baca88519d5f2
         </script>
         @include('sale_pos.partials.keyboard_shortcuts')
 
@@ -1435,4 +1632,4 @@
             }, 2000);
         });
     </script>
-@endsection
+@endsectio
