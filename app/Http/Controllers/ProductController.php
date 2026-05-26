@@ -2314,7 +2314,7 @@ $product .= '<br/><img src="/uploads/media/OnSale.png" style="width:80px; height
             })->addColumn('qty_available', function ($products) {
                 return round($products->qty_available);
             })
-            ->escapeColumns('name')
+            ->rawColumns(['name'])
             ->make(true);
         }
     }
@@ -4520,17 +4520,27 @@ $product .= '<br/><img src="/uploads/media/OnSale.png" style="width:80px; height
         $customer_id =  $request->customer_id;
         $varation_id = $request->id;
 
-       $variation =  Variation::join('products','variations.product_id','=','products.id')->where('variations.id',$varation_id)->first();
-       $category_id = $variation->category_id;
+        // Safe null check - if variation not found, allow product to be added
+        $variation = Variation::join('products','variations.product_id','=','products.id')->where('variations.id',$varation_id)->first();
 
-       $cat = Category::where('id',$category_id)->first();
+        if(!$variation) {
+            return response()->json(['success' => true, 'message' => '']);
+        }
+
+        $category_id = $variation->category_id;
+
+        if(empty($category_id)) {
+            return response()->json(['success' => true, 'message' => '']);
+        }
+
+        $cat = Category::where('id',$category_id)->first();
         if($cat && ($cat->name == 'CIGAR' || $cat->parent_id == $category_id))
         {
             $customer = Contact::where('id',$customer_id)->first();
-            if(empty($customer->tobacco_license_no) || empty($customer->tax_number)){
+            if(empty($customer) || empty($customer->tobacco_license_no) || empty($customer->tax_number)){
                 $data = [
                     'success' => false,
-                    'message'=> 'You cannot sell cigars to this customer, tax id or tobaco license is missing'
+                    'message'=> 'You cannot sell cigars to this customer, tax id or tobacco license is missing'
                 ];
             }else{
                 $data = [

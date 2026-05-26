@@ -1826,10 +1826,6 @@ $(document).ready(function() {
 
         var customer_id = $("#customer_id").val();
 
-        if (customer_id == '') {
-            toastr.warning("Please Select Customer");
-            return false;
-        }
         if ($('input#location_id').val() == '') {
             toastr.warning(LANG.select_location);
         } else {
@@ -2015,11 +2011,24 @@ $(document).ready(function() {
         }
     }
     $(window).resize(function() {
-        var win_height = $(window).height();
-        div_height = __calculate_amount('percentage', 63, win_height);
-        $('div.pos_product_div').css('min-height', div_height + 'px');
-        $('div.pos_product_div').css('max-height', div_height + 'px');
+        // Layout handled by CSS flexbox - no JS height override needed
+        _pos_fix_layout();
     });
+
+    function _pos_fix_layout() {
+        // Calculate available height for cart:
+        // viewport - header(~95px) - top-form(~auto) - totals(~110px) - action-bar(55px)
+        var winH = $(window).height();
+        var headerH = $('.pos-header').outerHeight(true) || 95;
+        var topFormH = $('#add_pos_sell_form > .row:first').outerHeight(true) || 0;
+        var addrRow = $('#add_pos_sell_form > .row:nth-child(2)').outerHeight(true) || 0;
+        var tier_row = $('#add_pos_sell_form > .row:nth-child(3)').outerHeight(true) || 0;
+        var totalsH = $('.pos-form-totals-wrapper').outerHeight(true) || 110;
+        var actionBarH = 55;
+        var available = winH - headerH - topFormH - addrRow - tier_row - totalsH - actionBarH - 20;
+        if(available < 100) available = 150;
+        $('div.pos_product_div').css({'height': available + 'px', 'max-height': available + 'px', 'min-height': '100px', 'overflow-y': 'auto'});
+    }
 
     //Used for weighing scale barcode
     $('#weighing_scale_modal').on('shown.bs.modal', function(e) {
@@ -3801,4 +3810,4 @@ function getMyCookie(cname) {
       }
     }
     return "false";
-}
+}s

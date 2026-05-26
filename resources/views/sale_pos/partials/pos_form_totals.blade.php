@@ -1,3 +1,4 @@
+<div class="pos-form-totals-wrapper">
 <div class="row">
     <div class="col-md-12 pos-form-totals">
         <table class="table table-condensed">
@@ -272,4 +273,5 @@
             </tr>
         </table>
     </div>
+</div>
 </div>
